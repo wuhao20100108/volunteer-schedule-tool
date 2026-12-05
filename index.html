@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+  <title>志愿者服务安排表生成器</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">志愿者服务安排表生成器</div>
+  <div class="spacer"></div>
+  <button id="btn-settings" class="ghost">⚙ 设置</button>
+</header>
+
+<nav class="steps" id="steps">
+  <button class="step" data-step="1"><span class="num">1</span>标题</button>
+  <button class="step" data-step="2"><span class="num">2</span>日期</button>
+  <button class="step" data-step="3"><span class="num">3</span>班级</button>
+  <button class="step" data-step="4"><span class="num">4</span>轮换</button>
+  <button class="step" data-step="5"><span class="num">5</span>生成</button>
+</nav>
+
+<main>
+
+  <!-- ============ 1 标题 ============ -->
+  <section class="panel" data-panel="1">
+    <h2>设置表格标题</h2>
+
+    <div class="field">
+      <label>表格标题</label>
+      <input type="text" id="inp-title" class="grow" spellcheck="false">
+    </div>
+
+    <div class="field">
+      <label></label>
+      <button id="btn-title-reset" class="small">按模板重新生成</button>
+      <span class="hint">模板：<code id="hint-tpl"></code></span>
+    </div>
+  </section>
+
+  <!-- ============ 2 日期 ============ -->
+  <section class="panel" data-panel="2" hidden>
+    <h2>选择服务日期</h2>
+    <p class="sub">先点月份（可多选，暑假、连续几个月都行），勾上就自动选该月所有周六、周日；再在日历里微调个别日期。</p>
+
+    <div class="month-strip">
+      <div class="ms-head">
+        <button class="cal-nav" id="ms-prev" title="上一年">‹</button>
+        <b id="ms-year">—</b>
+        <button class="cal-nav" id="ms-next" title="下一年">›</button>
+      </div>
+      <div class="mchips" id="mchips"></div>
+    </div>
+
+    <div class="cal-wrap">
+      <div>
+        <div class="cal-head">
+          <button class="cal-nav" id="cal-prev" title="上个月">‹</button>
+          <div class="title" id="cal-label">—</div>
+          <button class="cal-nav" id="cal-next" title="下个月">›</button>
+          <div class="spacer"></div>
+          <button class="small" id="cal-weekends">本月全选周末</button>
+          <button class="small" id="cal-workdays">本月全选工作日</button>
+          <button class="small" id="cal-clear">全部清空</button>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+
+      <aside>
+        <div class="stat">
+          <b id="stat-days">0</b><span> 天</span><br>
+          <span>合计 <b id="stat-slots" style="font-size:14px">0</b> 个岗位</span>
+        </div>
+        <div class="chips" id="chips"></div>
+        <p class="hint" style="margin-top:10px">日期会按先后顺序排进表格，跨月也没问题。</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 3 班级 ============ -->
+  <section class="panel" data-panel="3" hidden>
+    <h2>选择参与轮换的班级</h2>
+    <p class="sub">点班级名加入或移出轮换；可按年级一键全选、反选。再调整顺序，最后指定从哪个班开始。</p>
+
+    <div class="pick-grid">
+      <div class="box">
+        <div class="box-head">
+          <span id="g0-label">高一</span>
+          <span class="cnt" id="g0-count"></span>
+          <span class="spacer"></span>
+          <button class="mini" data-group-all="0">全选</button>
+          <button class="mini" data-group-invert="0">反选</button>
+        </div>
+        <div class="box-body" id="pool-g0"></div>
+      </div>
+
+      <div class="box">
+        <div class="box-head">
+          <span id="g1-label">高二</span>
+          <span class="cnt" id="g1-count"></span>
+          <span class="spacer"></span>
+          <button class="mini" data-group-all="1">全选</button>
+          <button class="mini" data-group-invert="1">反选</button>
+        </div>
+        <div class="box-body" id="pool-g1"></div>
+      </div>
+
+      <div class="box">
+        <div class="box-head"><span>轮换顺序</span><span id="picked-count"></span></div>
+        <div class="box-body" style="padding:0">
+          <ul class="ordered" id="picked"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:18px">
+      <label>起始班级</label>
+      <select id="sel-start"></select>
+      <span class="hint">轮换从这个班开始，之后按上面的顺序绕圈。</span>
+    </div>
+
+    <div class="note" id="note-class" hidden></div>
+  </section>
+
+  <!-- ============ 4 轮换 ============ -->
+  <section class="panel" data-panel="4" hidden>
+    <h2>设置每班岗位数</h2>
+    <p class="sub">默认每班 4 个岗位。起始班级需要按上个月用剩的数量调整，已高亮标出。</p>
+
+    <table class="quota-table" id="quota-table">
+      <thead>
+        <tr>
+          <th style="width:60px">顺序</th>
+          <th>班级</th>
+          <th style="width:150px">岗位数</th>
+          <th style="width:140px">实际排到</th>
+        </tr>
+      </thead>
+      <tbody id="quota-body"></tbody>
+    </table>
+
+    <div class="summary-bar">
+      <div><span class="k">一天岗位</span> <span class="v" id="q-perday">—</span></div>
+      <div><span class="k">岗位总数</span> <span class="v" id="q-total">—</span></div>
+      <div><span class="k">一轮合计</span> <span class="v" id="q-cycle">—</span></div>
+      <div><span class="k">循环</span> <span class="v" id="q-rounds">—</span></div>
+    </div>
+
+    <div class="note" style="margin-top:14px">
+      起始班级通常是上个月轮换没排完的班，它的岗位数一般不是 4 —— 按上月实际剩余数量填写即可。改动后右侧「实际排到」会立即更新。
+    </div>
+
+    <h3>排位预览</h3>
+    <div class="seq-preview" id="seq-preview">—</div>
+  </section>
+
+  <!-- ============ 5 生成 ============ -->
+  <section class="panel" data-panel="5" hidden>
+    <h2>预览与下载</h2>
+    <p class="sub">下面是即将写入 Excel 的内容，与下载文件完全一致。</p>
+
+    <div class="meta-line">
+      <span>文件名 <b id="meta-file">—</b></span>
+      <span>工作表 <b>工作表1</b></span>
+      <span>日期 <b id="meta-days">—</b></span>
+      <span>岗位 <b id="meta-total">—</b></span>
+    </div>
+
+    <div id="gen-note"></div>
+
+    <div class="preview-wrap">
+      <table class="sheet" id="preview-table"></table>
+    </div>
+    <p class="preview-hint">表格较长，可在框内上下滚动查看更多日期块；下载到的 Excel 与这里所见一致。</p>
+  </section>
+
+</main>
+
+<footer class="bottombar">
+  <div class="inner">
+    <span class="hint" id="foot-hint"></span>
+    <div class="spacer"></div>
+    <button id="btn-prev">上一步</button>
+    <button id="btn-next" class="primary">下一步</button>
+    <button id="btn-download" class="primary" hidden>下载 Excel</button>
+  </div>
+</footer>
+
+<!-- ============ 设置弹窗 ============ -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>设置</h3>
+      <div class="spacer"></div>
+      <button class="ghost small" id="btn-modal-close">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="settings-group">
+        <h4>场馆与文本</h4>
+        <div class="field">
+          <label>场馆简称</label>
+          <input type="text" id="set-venue-short" class="grow">
+        </div>
+        <div class="field">
+          <label>服务地点</label>
+          <input type="text" id="set-venue-full" class="grow">
+        </div>
+        <div class="field">
+          <label>学时文本</label>
+          <input type="text" id="set-duration" class="grow">
+        </div>
+        <div class="field">
+          <label>标题模板</label>
+          <input type="text" id="set-title-tpl" class="grow">
+        </div>
+        <p class="hint">可用占位符：<code>{months}</code> 年月（如 2026年7月-8月）、<code>{span}</code> 只有月份（如 7月-8月）、<code>{year}</code>、<code>{month}</code>、<code>{venue}</code>。</p>
+      </div>
+
+      <div class="settings-group">
+        <h4>场次</h4>
+        <div class="grid-2">
+          <div class="field">
+            <label style="width:74px">上午时段</label>
+            <input type="text" id="set-am-time" class="grow">
+          </div>
+          <div class="field">
+            <label style="width:64px">上午人数</label>
+            <input type="number" id="set-am-count" min="0" max="30">
+          </div>
+          <div class="field">
+            <label style="width:74px">下午时段</label>
+            <input type="text" id="set-pm-time" class="grow">
+          </div>
+          <div class="field">
+            <label style="width:64px">下午人数</label>
+            <input type="number" id="set-pm-count" min="0" max="30">
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h4>班级列表</h4>
+        <div class="grid-2" style="align-items:start">
+          <div>
+            <div class="field"><label style="width:52px">组名</label><input type="text" id="set-label-0" class="grow"></div>
+            <textarea id="set-classes-0" spellcheck="false" rows="9"></textarea>
+          </div>
+          <div>
+            <div class="field"><label style="width:52px">组名</label><input type="text" id="set-label-1" class="grow"></div>
+            <textarea id="set-classes-1" spellcheck="false" rows="9"></textarea>
+          </div>
+        </div>
+        <p class="hint">每行一个班级，两组分别对应「班级」步骤里的两栏。改动会同步过去，已选中的班级不受影响。</p>
+      </div>
+
+      <div class="settings-group">
+        <h4>默认值</h4>
+        <div class="field">
+          <label>每班岗位数</label>
+          <input type="number" id="set-default-quota" min="1" max="30">
+          <span class="hint">新建一轮时使用</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button id="btn-modal-reset">恢复默认</button>
+      <button id="btn-export-cfg">导出配置</button>
+      <button id="btn-import-cfg">导入配置</button>
+      <input type="file" id="file-import-cfg" accept=".json,application/json" hidden>
+      <div class="spacer"></div>
+      <button id="btn-modal-cancel">取消</button>
+      <button id="btn-modal-save" class="primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="lib/exceljs.min.js"></script>
+<script src="assets/sheet.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
